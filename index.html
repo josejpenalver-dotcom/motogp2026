@@ -1,0 +1,2909 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a1a1a">
+<title>Parking Arenal · MotoGP Jerez 2026</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #0f0f10;
+    --bg-card: #1a1a1c;
+    --bg-card-2: #232326;
+    --border: #2e2e32;
+    --text: #f5f5f5;
+    --text-muted: #a1a1a6;
+    --text-dim: #6e6e73;
+    --green: #30d158;
+    --amber: #ff9f0a;
+    --red: #ff453a;
+    --blue: #0a84ff;
+    --purple: #bf5af2;
+  }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  .container {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 20px 16px 120px;
+  }
+
+  header {
+    padding: 16px 0 24px;
+  }
+
+  header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+
+  header .subtitle {
+    font-size: 14px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  .direction-selector {
+    background: var(--bg-card);
+    border-radius: 20px;
+    padding: 20px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+  }
+
+  .direction-selector h2 {
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+
+  .direction-options {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .dir-btn {
+    background: var(--bg-card-2);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 18px;
+    color: var(--text);
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .dir-btn:active { transform: scale(0.97); }
+  .dir-btn.active { border-color: var(--blue); background: rgba(10, 132, 255, 0.15); }
+
+  .dir-btn .dir-icon {
+    font-size: 32px;
+    display: flex;
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-card);
+    border-radius: 12px;
+  }
+
+  .dir-btn .dir-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .dir-btn .dir-label {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .dir-btn .dir-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .dir-btn .dir-chevron {
+    color: var(--text-dim);
+    font-size: 20px;
+  }
+
+  .dir-btn.highlighted {
+    border-color: var(--blue);
+    background: rgba(10, 132, 255, 0.08);
+  }
+
+  .dir-btn.highlighted .dir-icon {
+    background: rgba(10, 132, 255, 0.15);
+  }
+
+  /* Loader ubicación */
+  .geo-loading {
+    background: var(--bg-card);
+    border-radius: 20px;
+    padding: 32px 24px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+    text-align: center;
+  }
+
+  .geo-loading .spinner {
+    width: 48px;
+    height: 48px;
+    border: 3px solid var(--bg-card-2);
+    border-top-color: var(--blue);
+    border-radius: 50%;
+    margin: 0 auto 16px;
+    animation: spin 0.8s linear infinite;
+  }
+
+  .geo-loading h3 {
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .geo-loading p {
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+
+  .geo-error {
+    background: var(--bg-card);
+    border: 1px solid rgba(255, 69, 58, 0.3);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+    text-align: center;
+  }
+
+  .geo-error .err-icon {
+    font-size: 32px;
+    margin-bottom: 8px;
+  }
+
+  .geo-error h3 {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--red);
+  }
+
+  .geo-error p {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+  }
+
+  /* Pantalla de destino tras detectar ubicación */
+  .destination-picker {
+    background: var(--bg-card);
+    border-radius: 20px;
+    padding: 20px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+  }
+
+  .destination-picker .located {
+    background: rgba(48, 209, 88, 0.08);
+    border: 1px solid rgba(48, 209, 88, 0.2);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .destination-picker .located .loc-icon {
+    font-size: 22px;
+  }
+
+  .destination-picker .located .loc-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .destination-picker .located .loc-label {
+    font-size: 11px;
+    color: var(--green);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    font-weight: 600;
+  }
+
+  .destination-picker .located .loc-coords {
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .destination-picker h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+
+  .back-btn {
+    background: none;
+    border: none;
+    color: var(--blue);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    padding: 8px 0;
+    margin-top: 4px;
+  }
+
+  .status-hero {
+    background: var(--bg-card);
+    border-radius: 20px;
+    padding: 24px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+    transition: all 0.3s ease;
+  }
+
+  .status-hero.green { border-color: rgba(48, 209, 88, 0.3); background: linear-gradient(180deg, rgba(48, 209, 88, 0.08) 0%, var(--bg-card) 100%); }
+  .status-hero.amber { border-color: rgba(255, 159, 10, 0.3); background: linear-gradient(180deg, rgba(255, 159, 10, 0.08) 0%, var(--bg-card) 100%); }
+  .status-hero.red { border-color: rgba(255, 69, 58, 0.3); background: linear-gradient(180deg, rgba(255, 69, 58, 0.08) 0%, var(--bg-card) 100%); }
+
+  .status-indicator {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .status-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    position: relative;
+  }
+
+  .status-dot.green { background: var(--green); box-shadow: 0 0 12px rgba(48, 209, 88, 0.6); }
+  .status-dot.amber { background: var(--amber); box-shadow: 0 0 12px rgba(255, 159, 10, 0.6); }
+  .status-dot.red { background: var(--red); box-shadow: 0 0 12px rgba(255, 69, 58, 0.6); }
+
+  .status-dot::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite;
+    opacity: 0.5;
+  }
+
+  .status-dot.green::before { background: var(--green); }
+  .status-dot.amber::before { background: var(--amber); }
+  .status-dot.red::before { background: var(--red); }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 0.3; }
+    50% { transform: scale(1.5); opacity: 0; }
+  }
+
+  .status-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+
+  .status-headline {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    line-height: 1.2;
+    margin-bottom: 8px;
+  }
+
+  .status-detail {
+    font-size: 15px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .info-card {
+    background: var(--bg-card);
+    border-radius: 14px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+  }
+
+  .info-card .label {
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .info-card .value {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+
+  .info-card .value.small { font-size: 15px; }
+
+  .maps-launcher {
+    background: linear-gradient(135deg, #0a84ff 0%, #0066cc 100%);
+    color: white;
+    border: none;
+    border-radius: 16px;
+    padding: 18px 20px;
+    width: 100%;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-decoration: none;
+    box-shadow: 0 4px 16px rgba(10, 132, 255, 0.3);
+    transition: transform 0.15s ease;
+  }
+
+  .maps-launcher:active { transform: scale(0.98); }
+
+  .maps-launcher .icon { font-size: 22px; }
+
+  .maps-launcher .subtext {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    opacity: 0.85;
+    margin-top: 2px;
+  }
+
+  .maps-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .maps-btn-small {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 10px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    text-align: center;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    transition: transform 0.1s ease;
+  }
+
+  .maps-btn-small:active { transform: scale(0.97); }
+  .maps-btn-small .logo { font-size: 18px; }
+
+  .section {
+    background: var(--bg-card);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border);
+  }
+
+  .section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #map {
+    width: 100%;
+    height: 320px;
+    border-radius: 12px;
+    background: var(--bg-card-2);
+    margin-top: 4px;
+  }
+
+  .route-steps { list-style: none; counter-reset: step; }
+
+  .route-steps li {
+    counter-increment: step;
+    padding: 12px 0 12px 40px;
+    position: relative;
+    border-bottom: 1px solid var(--border);
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .route-steps li:last-child { border-bottom: none; }
+
+  .route-steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 10px;
+    width: 28px;
+    height: 28px;
+    background: var(--blue);
+    color: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .route-steps li.alert::before { background: var(--red); }
+  .route-steps li.warn::before { background: var(--amber); }
+
+  .route-steps .street { font-weight: 600; }
+
+  .route-steps .note {
+    display: block;
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 3px;
+  }
+
+  .cuts-list { list-style: none; }
+
+  .cuts-list li {
+    padding: 12px;
+    background: var(--bg-card-2);
+    border-radius: 10px;
+    margin-bottom: 8px;
+    border-left: 3px solid var(--red);
+    font-size: 14px;
+  }
+
+  .cuts-list li.inactive { border-left-color: var(--text-dim); opacity: 0.55; }
+  .cuts-list li.active-now { border-left-color: var(--red); background: rgba(255, 69, 58, 0.08); }
+  .cuts-list li.upcoming { border-left-color: var(--amber); }
+
+  .cuts-list .street-name {
+    font-weight: 600;
+    font-size: 15px;
+    margin-bottom: 2px;
+  }
+
+  .cuts-list .time {
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .cuts-list .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-left: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .badge.now { background: var(--red); color: white; }
+  .badge.soon { background: var(--amber); color: #1a1a1a; }
+  .badge.past { background: var(--text-dim); color: white; }
+
+  .contacts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .contact-btn {
+    background: var(--bg-card-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    text-decoration: none;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.15s ease;
+  }
+
+  .contact-btn:active { transform: scale(0.96); }
+
+  .contact-btn .name {
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  .contact-btn .number {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--blue);
+  }
+
+  .time-window {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    margin-top: 10px;
+    font-size: 14px;
+  }
+
+  .time-window.good {
+    background: rgba(48, 209, 88, 0.1);
+    color: var(--green);
+    border: 1px solid rgba(48, 209, 88, 0.2);
+  }
+
+  .time-window.warn {
+    background: rgba(255, 159, 10, 0.1);
+    color: var(--amber);
+    border: 1px solid rgba(255, 159, 10, 0.2);
+  }
+
+  .time-window.bad {
+    background: rgba(255, 69, 58, 0.1);
+    color: var(--red);
+    border: 1px solid rgba(255, 69, 58, 0.2);
+  }
+
+  .footer {
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 12px;
+    padding: 24px 0 0;
+  }
+
+  .footer a { color: var(--blue); text-decoration: none; }
+
+  .refresh-btn {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--blue);
+    border: none;
+    box-shadow: 0 4px 20px rgba(10, 132, 255, 0.4);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    transition: transform 0.2s ease;
+  }
+
+  .refresh-btn:active { transform: scale(0.9); }
+
+  .refresh-btn svg {
+    width: 24px;
+    height: 24px;
+    stroke: white;
+  }
+
+  .refresh-btn.spinning svg { animation: spin 0.8s linear infinite; }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .leaflet-container {
+    background: var(--bg-card-2) !important;
+    font-family: inherit !important;
+  }
+
+  .leaflet-popup-content-wrapper {
+    background: var(--bg-card) !important;
+    color: var(--text) !important;
+    border-radius: 10px !important;
+  }
+
+  .leaflet-popup-tip { background: var(--bg-card) !important; }
+
+  .parking-marker {
+    background: var(--green);
+    color: white;
+    font-weight: 700;
+    font-size: 11px;
+    padding: 6px 10px;
+    border-radius: 20px;
+    border: 2px solid white;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+
+  .hipercor-marker {
+    background: var(--purple);
+    color: white;
+    font-weight: 700;
+    font-size: 11px;
+    padding: 6px 10px;
+    border-radius: 20px;
+    border: 2px solid white;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+
+  .hidden { display: none !important; }
+
+  .direction-banner {
+    background: var(--bg-card-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+  }
+
+  .direction-banner .route-desc { font-weight: 500; }
+
+  .direction-banner .change-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--blue);
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  /* Lista de eventos del día */
+  .events-list {
+    list-style: none;
+  }
+
+  .event-item {
+    background: var(--bg-card-2);
+    border-radius: 12px;
+    margin-bottom: 10px;
+    border-left: 3px solid var(--blue);
+    padding: 14px 16px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    transition: transform 0.15s ease;
+  }
+
+  .event-item.live {
+    border-left-color: var(--green);
+    background: rgba(48, 209, 88, 0.06);
+  }
+
+  .event-item.soon {
+    border-left-color: var(--amber);
+    background: rgba(255, 159, 10, 0.04);
+  }
+
+  .event-item.upcoming {
+    border-left-color: var(--blue);
+  }
+
+  .event-icon {
+    font-size: 24px;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    background: var(--bg-card);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .event-content {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .event-time {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin-bottom: 3px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .event-item.live .event-time { color: var(--green); }
+  .event-item.soon .event-time { color: var(--amber); }
+
+  .event-countdown {
+    font-weight: 500;
+    opacity: 0.8;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .event-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 2px;
+    line-height: 1.3;
+  }
+
+  .event-place {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .event-badge-live {
+    display: inline-block;
+    padding: 2px 8px;
+    background: var(--green);
+    color: white;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    animation: blink 2s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  .recommendation-chip {
+    display: inline-block;
+    padding: 2px 8px;
+    background: rgba(191, 90, 242, 0.15);
+    color: var(--purple);
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    margin-top: 6px;
+    letter-spacing: 0.3px;
+  }
+
+  .events-filter {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .events-filter::-webkit-scrollbar { display: none; }
+
+  .filter-chip {
+    background: var(--bg-card-2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    font-family: inherit;
+    transition: all 0.15s ease;
+  }
+
+  .filter-chip.active {
+    background: var(--blue);
+    color: white;
+    border-color: var(--blue);
+  }
+
+  .no-events {
+    padding: 24px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 14px;
+    background: var(--bg-card-2);
+    border-radius: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Parking Arenal 🏍️</h1>
+    <div class="subtitle">MotoGP Jerez 2026 · Guía en tiempo real</div>
+  </header>
+
+  <div id="directionSelector" class="direction-selector">
+    <h2>¿Qué vas a hacer?</h2>
+    <div class="direction-options">
+      <button class="dir-btn" onclick="selectDirection('to_parking')">
+        <span class="dir-icon">🅿️</span>
+        <div class="dir-text">
+          <div class="dir-label">Ir al Parking</div>
+          <div class="dir-sub">desde Hipercor (zona norte)</div>
+        </div>
+        <span class="dir-chevron">›</span>
+      </button>
+      <button class="dir-btn" onclick="selectDirection('from_parking')">
+        <span class="dir-icon">🏠</span>
+        <div class="dir-text">
+          <div class="dir-label">Salir del Parking</div>
+          <div class="dir-sub">hacia Hipercor (zona norte)</div>
+        </div>
+        <span class="dir-chevron">›</span>
+      </button>
+      <button class="dir-btn highlighted" onclick="startGeoFlow()">
+        <span class="dir-icon">📍</span>
+        <div class="dir-text">
+          <div class="dir-label">Desde mi ubicación actual</div>
+          <div class="dir-sub">te pregunto el destino después</div>
+        </div>
+        <span class="dir-chevron">›</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Pantalla de detección de ubicación -->
+  <div id="geoLoading" class="geo-loading hidden">
+    <div class="spinner"></div>
+    <h3>Detectando tu ubicación…</h3>
+    <p>Autoriza el acceso a la ubicación en el aviso del navegador</p>
+  </div>
+
+  <!-- Pantalla de error geoloc -->
+  <div id="geoError" class="geo-error hidden">
+    <div class="err-icon">📵</div>
+    <h3 id="geoErrorTitle">No se pudo obtener la ubicación</h3>
+    <p id="geoErrorMsg">Revisa los permisos de ubicación o intenta de nuevo.</p>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+      <button class="btn secondary" style="background: var(--bg-card-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 10px; cursor: pointer; font-family: inherit; font-size: 14px;" onclick="startGeoFlow()">Reintentar</button>
+      <button class="btn secondary" style="background: var(--bg-card-2); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 10px; cursor: pointer; font-family: inherit; font-size: 14px;" onclick="cancelGeoFlow()">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- Pantalla de selección de destino tras detectar ubicación -->
+  <div id="destinationPicker" class="destination-picker hidden">
+    <div class="located">
+      <span class="loc-icon">📍</span>
+      <div class="loc-text">
+        <div class="loc-label">Ubicación detectada</div>
+        <div class="loc-coords" id="userLocationText">--</div>
+      </div>
+    </div>
+    <h2>¿Hacia dónde vas?</h2>
+    <div class="direction-options">
+      <button class="dir-btn" onclick="selectDirection('to_parking_geo')">
+        <span class="dir-icon">🅿️</span>
+        <div class="dir-text">
+          <div class="dir-label">Al Parking Arenal</div>
+          <div class="dir-sub" id="distToParking">calculando distancia…</div>
+        </div>
+        <span class="dir-chevron">›</span>
+      </button>
+      <button class="dir-btn" onclick="selectDirection('to_hipercor_geo')">
+        <span class="dir-icon">🏬</span>
+        <div class="dir-text">
+          <div class="dir-label">A Hipercor (zona norte)</div>
+          <div class="dir-sub" id="distToHipercor">calculando distancia…</div>
+        </div>
+        <span class="dir-chevron">›</span>
+      </button>
+    </div>
+    <button class="back-btn" onclick="cancelGeoFlow()">← Volver</button>
+  </div>
+
+  <div id="directionBanner" class="direction-banner hidden">
+    <div class="route-desc" id="routeDesc"></div>
+    <button class="change-btn" onclick="resetDirection()">Cambiar</button>
+  </div>
+
+  <div id="statusHero" class="status-hero hidden">
+    <div class="status-indicator">
+      <div class="status-dot" id="statusDot"></div>
+      <div class="status-label" id="statusLabel">Calculando…</div>
+    </div>
+    <div class="status-headline" id="statusHeadline"></div>
+    <div class="status-detail" id="statusDetail"></div>
+    <div id="timeWindow"></div>
+  </div>
+
+  <a id="appleMapsBtn" class="maps-launcher hidden" href="#" onclick="return openAppleMaps(event)">
+    <span class="icon">🗺️</span>
+    <div>
+      <div>Abrir en Apple Maps</div>
+      <span class="subtext" id="appleMapsSubtext">Ruta con waypoints</span>
+    </div>
+  </a>
+
+  <div id="mapsRow" class="maps-row hidden">
+    <a id="googleMapsBtn" class="maps-btn-small" href="#" onclick="return openGoogleMaps(event)">
+      <span class="logo">🌍</span>
+      <span>Google Maps</span>
+    </a>
+    <a id="wazeBtn" class="maps-btn-small" href="#" onclick="return openWaze(event)">
+      <span class="logo">🚗</span>
+      <span>Waze</span>
+    </a>
+  </div>
+
+  <div id="infoGrid" class="info-grid hidden">
+    <div class="info-card">
+      <div class="label">Ahora</div>
+      <div class="value" id="currentTime">--:--</div>
+    </div>
+    <div class="info-card">
+      <div class="label">Día</div>
+      <div class="value small" id="currentDay">--</div>
+    </div>
+    <div class="info-card">
+      <div class="label">Distancia</div>
+      <div class="value" id="distance">-- km</div>
+    </div>
+    <div class="info-card">
+      <div class="label">Tiempo estimado</div>
+      <div class="value" id="eta">-- min</div>
+    </div>
+  </div>
+
+  <div id="mapSection" class="section hidden">
+    <div class="section-title">🗺️ Tu ruta visualizada</div>
+    <div id="map"></div>
+  </div>
+
+  <div id="routeSection" class="section hidden">
+    <div class="section-title">📍 Instrucciones paso a paso</div>
+    <ol class="route-steps" id="routeSteps"></ol>
+  </div>
+
+  <div id="cutsSection" class="section">
+    <div class="section-title">🚧 Estado de los cortes</div>
+    <ul class="cuts-list" id="cutsList"></ul>
+  </div>
+
+  <div class="section">
+    <div class="section-title">🎉 Qué hacer hoy (de ahora en adelante)</div>
+    <div class="events-filter" id="eventsFilter">
+      <button class="filter-chip active" data-filter="all" onclick="filterEvents('all')">Todo</button>
+      <button class="filter-chip" data-filter="music" onclick="filterEvents('music')">🎵 Música</button>
+      <button class="filter-chip" data-filter="food" onclick="filterEvents('food')">🍔 Comida</button>
+      <button class="filter-chip" data-filter="motor" onclick="filterEvents('motor')">🏍️ Motor</button>
+      <button class="filter-chip" data-filter="family" onclick="filterEvents('family')">👨‍👩‍👧 Familia</button>
+    </div>
+    <ul class="events-list" id="eventsList"></ul>
+  </div>
+
+  <div class="section">
+    <div class="section-title">📞 Contactos útiles</div>
+    <div class="contacts">
+      <a href="tel:956325076" class="contact-btn">
+        <div class="name">Parking Arenal</div>
+        <div class="number">956 325 076</div>
+      </a>
+      <a href="tel:912302032" class="contact-btn">
+        <div class="name">APK2 central</div>
+        <div class="number">912 302 032</div>
+      </a>
+      <a href="tel:956149300" class="contact-btn">
+        <div class="name">Policía Local</div>
+        <div class="number">956 14 93 00</div>
+      </a>
+      <a href="tel:092" class="contact-btn">
+        <div class="name">Emergencias local</div>
+        <div class="number">092</div>
+      </a>
+    </div>
+  </div>
+
+  <div class="footer">
+    Info basada en el bando municipal del Ayto. de Jerez · Plan Territorial de Emergencias Local GP 2026<br>
+    <a href="https://www.jerez.es/motogp" target="_blank">jerez.es/motogp</a>
+  </div>
+</div>
+
+<button class="refresh-btn" onclick="refresh()" title="Actualizar">
+  <svg fill="none" stroke-width="2" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M4 9a8 8 0 0114.49-4M20 15a8 8 0 01-14.49 4"/>
+  </svg>
+</button>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const PARKING = {
+  lat: 36.6845,
+  lng: -6.1372,
+  name: "Parking APK2 Plaza del Arenal"
+};
+
+const HIPERCOR = {
+  lat: 36.7008,
+  lng: -6.1265,
+  name: "Hipercor Jerez"
+};
+
+// Waypoints: SOLO cruces/calles con circulación rodada real en Jerez.
+// Evitamos calles peatonales (Corredera, San Agustín son ACIRE con acceso restringido).
+// Usamos Plaza de las Angustias como hub de entrada al parking (desde ahí la Policía autoriza el acceso a Corredera para ir a parkings).
+const WP = {
+  // === Ejes principales rodados ===
+  caballero_bonald: { lat: 36.6945, lng: -6.1410, name: "Av. Caballero Bonald", rodada: true },
+  blas_infante:     { lat: 36.6865, lng: -6.1455, name: "Av. Blas Infante", rodada: true },
+  ronda_sur:        { lat: 36.6792, lng: -6.1400, name: "Ronda Sur", rodada: true },
+
+  // === Entrada sur al casco (todas rodadas) ===
+  cruce_cadiz_arcos: { lat: 36.6805, lng: -6.1360, name: "Cruce Cádiz/Arcos", rodada: true },
+  calle_honda:       { lat: 36.6823, lng: -6.1365, name: "Calle Honda", rodada: true },
+
+  // === Hub para acceso al parking desde el sur ===
+  plaza_angustias:   { lat: 36.6830, lng: -6.1360, name: "Plaza de las Angustias", rodada: true, parkingHub: true },
+
+  // === Acceso norte al parking (vía San Agustín) ===
+  // Calle Pozuelo conecta con San Agustín desde el norte rodado
+  pza_mamelon:       { lat: 36.6878, lng: -6.1335, name: "Plaza Mamelón", rodada: true },
+  calle_pozuelo:     { lat: 36.6855, lng: -6.1352, name: "Calle Pozuelo/Santa María", rodada: true },
+
+  // === Punto final: el parking ===
+  // Coordenada del parking en sí — los GPS modernos saben cómo llegar a la boca ACIRE.
+  parking_target:    { lat: 36.6845, lng: -6.1372, name: "Parking APK2 Arenal", rodada: true, isParking: true }
+};
+
+const CUTS = [
+  {
+    id: 'alameda_cristina',
+    name: 'Alameda Cristina + Porvera + Mamelón',
+    detail: 'Caravana Motera (≈3.000 motos) + VIII Premios del Motor',
+    start: new Date('2026-04-23T13:00:00'),
+    end: new Date('2026-04-24T00:00:00'),
+    coords: [[36.6882, -6.1345], [36.6895, -6.1325]]
+  },
+  {
+    id: 'alvaro_domecq_v',
+    name: 'Av. Álvaro Domecq (Caldas–Pza. Caballo)',
+    detail: 'Exhibiciones de stunt y motor',
+    start: new Date('2026-04-24T15:00:00'),
+    end: new Date('2026-04-25T00:00:00'),
+    coords: [[36.6920, -6.1318], [36.6955, -6.1290]]
+  },
+  {
+    id: 'alvaro_domecq_s',
+    name: 'Av. Álvaro Domecq (Caldas–Pza. Caballo)',
+    detail: 'Exhibiciones SoloFlow Freestyle',
+    start: new Date('2026-04-25T15:00:00'),
+    end: new Date('2026-04-26T00:00:00'),
+    coords: [[36.6920, -6.1318], [36.6955, -6.1290]]
+  },
+  {
+    id: 'europa_v',
+    name: 'Av. de Europa',
+    detail: 'Desvíos discrecionales Policía Local',
+    start: new Date('2026-04-24T00:00:00'),
+    end: new Date('2026-04-26T00:00:00'),
+    discretional: true,
+    coords: [[36.6980, -6.1380], [36.7010, -6.1340]]
+  },
+  {
+    id: 'arenal_concierto_v',
+    name: 'Plaza del Arenal (concierto)',
+    detail: 'Concierto en la plaza · peatonalizada',
+    start: new Date('2026-04-24T19:30:00'),
+    end: new Date('2026-04-25T02:00:00'),
+    soft: true,
+    coords: [[36.6848, -6.1370]]
+  },
+  {
+    id: 'arenal_berza',
+    name: 'Plaza del Arenal (degustación)',
+    detail: 'Degustación berza jerezana · plaza peatonalizada',
+    start: new Date('2026-04-25T13:00:00'),
+    end: new Date('2026-04-25T17:00:00'),
+    soft: true,
+    coords: [[36.6848, -6.1370]]
+  },
+  {
+    id: 'arenal_concierto_s',
+    name: 'Plaza del Arenal (concierto)',
+    detail: 'Concierto en la plaza hasta madrugada',
+    start: new Date('2026-04-25T19:30:00'),
+    end: new Date('2026-04-26T02:00:00'),
+    soft: true,
+    coords: [[36.6848, -6.1370]]
+  },
+  {
+    id: 'retorno_circuito',
+    name: 'Rondas y A-4 (retorno circuito)',
+    detail: 'Tráfico masivo tras carrera · evita rondas',
+    start: new Date('2026-04-26T15:00:00'),
+    end: new Date('2026-04-26T19:00:00'),
+    soft: true,
+    coords: []
+  },
+  {
+    id: 'alameda_vieja_j',
+    name: 'Alameda Vieja (Feria Food Trucks)',
+    detail: 'Feria Internacional de Food Trucks · afecta acceso por San Agustín',
+    start: new Date('2026-04-23T12:00:00'),
+    end: new Date('2026-04-24T02:00:00'),
+    alamedavieja: true,
+    coords: [[36.6851, -6.1395]]
+  },
+  {
+    id: 'alameda_vieja_v',
+    name: 'Alameda Vieja (Feria Food Trucks)',
+    detail: 'Feria Internacional de Food Trucks · afecta acceso por San Agustín',
+    start: new Date('2026-04-24T12:00:00'),
+    end: new Date('2026-04-25T02:00:00'),
+    alamedavieja: true,
+    coords: [[36.6851, -6.1395]]
+  },
+  {
+    id: 'alameda_vieja_s',
+    name: 'Alameda Vieja (Feria Food Trucks)',
+    detail: 'Feria Internacional de Food Trucks · afecta acceso por San Agustín',
+    start: new Date('2026-04-25T12:00:00'),
+    end: new Date('2026-04-26T02:00:00'),
+    alamedavieja: true,
+    coords: [[36.6851, -6.1395]]
+  },
+  {
+    id: 'alameda_vieja_d',
+    name: 'Alameda Vieja (Feria Food Trucks)',
+    detail: 'Último día Feria Food Trucks · tributo a Queen 14:15',
+    start: new Date('2026-04-26T12:00:00'),
+    end: new Date('2026-04-26T22:00:00'),
+    alamedavieja: true,
+    coords: [[36.6851, -6.1395]]
+  }
+];
+
+const EVENT_START = new Date('2026-04-23T00:00:00');
+const EVENT_END = new Date('2026-04-26T23:59:59');
+
+// ===== PROGRAMA DE EVENTOS DEL GP =====
+// Fuentes: Ayuntamiento de Jerez, La Gaceta de Cádiz, Circuito de Jerez, VivaJerez
+const EVENTS = [
+  // ============ JUEVES 23 ============
+  {
+    start: new Date('2026-04-23T18:30:00'),
+    end: new Date('2026-04-23T19:15:00'),
+    title: 'Caravana Motera',
+    place: 'Circuito → Alameda Cristina',
+    type: 'motor',
+    icon: '🏍️',
+    tags: ['espectáculo', 'multitudinario']
+  },
+  {
+    start: new Date('2026-04-23T19:30:00'),
+    end: new Date('2026-04-23T20:00:00'),
+    title: 'VIII Premios del Motor Ciudad de Jerez',
+    place: 'Alameda Cristina',
+    type: 'motor',
+    icon: '🏆',
+    tags: ['gala']
+  },
+  {
+    start: new Date('2026-04-23T19:30:00'),
+    end: new Date('2026-04-24T02:00:00'),
+    title: 'Inauguración Feria Food Trucks',
+    place: 'Alameda Vieja',
+    type: 'food',
+    icon: '🍔',
+    tags: ['gastronomía', 'recomendado']
+  },
+  {
+    start: new Date('2026-04-23T20:00:00'),
+    end: new Date('2026-04-23T22:00:00'),
+    title: 'Fiesta Bienvenida · Maestros Cerveceros',
+    place: 'Alameda Cristina',
+    type: 'music',
+    icon: '🎸',
+    tags: ['gratuito']
+  },
+  {
+    start: new Date('2026-04-23T20:45:00'),
+    end: new Date('2026-04-23T22:00:00'),
+    title: 'Tributo a Bon Jovi',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'music',
+    icon: '🎤',
+    tags: ['tributo rock']
+  },
+
+  // ============ VIERNES 24 ============
+  {
+    start: new Date('2026-04-24T14:00:00'),
+    end: new Date('2026-04-24T19:00:00'),
+    title: 'DJ 80 Music',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'music',
+    icon: '🎧',
+    tags: ['DJ', 'ambiente']
+  },
+  {
+    start: new Date('2026-04-24T17:00:00'),
+    end: new Date('2026-04-24T20:00:00'),
+    title: 'Sugar Racing · Exhibición Minivelocidad',
+    place: 'Av. Álvaro Domecq',
+    type: 'motor',
+    icon: '🏁',
+    tags: ['exhibición']
+  },
+  {
+    start: new Date('2026-04-24T19:00:00'),
+    end: new Date('2026-04-24T20:00:00'),
+    title: 'Premios III Concurso MINIBIKERGP',
+    place: 'Claustros de Santo Domingo',
+    type: 'motor',
+    icon: '🏆',
+    tags: ['gala']
+  },
+  {
+    start: new Date('2026-04-24T19:30:00'),
+    end: new Date('2026-04-24T21:15:00'),
+    title: 'Musho Gitano',
+    place: 'Plaza del Arenal',
+    type: 'music',
+    icon: '🎵',
+    tags: ['flamenco', 'gratuito']
+  },
+  {
+    start: new Date('2026-04-24T19:45:00'),
+    end: new Date('2026-04-24T20:45:00'),
+    title: 'Tributo infantil a Luli Pampín',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'family',
+    icon: '🎈',
+    tags: ['infantil']
+  },
+  {
+    start: new Date('2026-04-24T20:00:00'),
+    end: new Date('2026-04-24T21:30:00'),
+    title: 'Space Surimi',
+    place: 'Plaza de la Asunción',
+    type: 'music',
+    icon: '🎵',
+    tags: ['gratuito']
+  },
+  {
+    start: new Date('2026-04-24T20:45:00'),
+    end: new Date('2026-04-24T22:15:00'),
+    title: 'Tributo a ABBA',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'music',
+    icon: '💃',
+    tags: ['tributo', 'popular']
+  },
+  {
+    start: new Date('2026-04-24T21:15:00'),
+    end: new Date('2026-04-24T23:00:00'),
+    title: 'Spoticai',
+    place: 'Plaza del Arenal',
+    type: 'music',
+    icon: '🎵',
+    tags: ['gratuito']
+  },
+  {
+    start: new Date('2026-04-24T21:30:00'),
+    end: new Date('2026-04-24T23:30:00'),
+    title: 'Mojinos Escozíos',
+    place: 'Plaza de la Asunción',
+    type: 'music',
+    icon: '🎸',
+    tags: ['concierto top', 'gratuito']
+  },
+  {
+    start: new Date('2026-04-24T22:15:00'),
+    end: new Date('2026-04-25T00:00:00'),
+    title: 'Tributo a Camela',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'music',
+    icon: '🎤',
+    tags: ['tributo']
+  },
+  {
+    start: new Date('2026-04-24T23:00:00'),
+    end: new Date('2026-04-25T00:30:00'),
+    title: 'Sonkale',
+    place: 'Plaza del Arenal',
+    type: 'music',
+    icon: '🎵',
+    tags: ['gratuito']
+  },
+  {
+    start: new Date('2026-04-24T23:30:00'),
+    end: new Date('2026-04-25T01:30:00'),
+    title: 'DJ Frany',
+    place: 'Plaza de la Asunción',
+    type: 'music',
+    icon: '🎧',
+    tags: ['DJ', 'fiesta']
+  },
+  {
+    start: new Date('2026-04-25T00:30:00'),
+    end: new Date('2026-04-25T02:00:00'),
+    title: 'DJ Prezkik',
+    place: 'Plaza del Arenal',
+    type: 'music',
+    icon: '🎧',
+    tags: ['DJ', 'madrugada']
+  },
+
+  // ============ SÁBADO 25 ============
+  {
+    start: new Date('2026-04-25T13:00:00'),
+    end: new Date('2026-04-25T17:00:00'),
+    title: 'Degustación Berza Jerezana + Vino',
+    place: 'Plaza del Arenal',
+    type: 'food',
+    icon: '🍲',
+    tags: ['gratuito', 'recomendado', 'tu plaza']
+  },
+  {
+    start: new Date('2026-04-25T13:00:00'),
+    end: new Date('2026-04-25T18:00:00'),
+    title: 'Fiesta Motoclub Cerdos Ibéricos',
+    place: 'C/ Presbítero Felipe Fernández',
+    type: 'motor',
+    icon: '🍺',
+    tags: ['motoclub']
+  },
+  {
+    start: new Date('2026-04-25T13:00:00'),
+    end: new Date('2026-04-25T18:00:00'),
+    title: 'Fiesta Motoclub Sin Gasolina',
+    place: 'Av. Álvaro Domecq',
+    type: 'motor',
+    icon: '🍺',
+    tags: ['motoclub']
+  },
+  {
+    start: new Date('2026-04-25T13:15:00'),
+    end: new Date('2026-04-25T14:15:00'),
+    title: 'Pasacalles mágico infantil',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'family',
+    icon: '🎪',
+    tags: ['infantil']
+  },
+  {
+    start: new Date('2026-04-25T14:15:00'),
+    end: new Date('2026-04-25T15:30:00'),
+    title: 'Tributo a The Beatles',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'music',
+    icon: '🎸',
+    tags: ['tributo', 'clásico']
+  },
+  {
+    start: new Date('2026-04-25T15:30:00'),
+    end: new Date('2026-04-25T17:00:00'),
+    title: 'Tributo a Loquillo',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'music',
+    icon: '🎸',
+    tags: ['tributo rock']
+  },
+  {
+    start: new Date('2026-04-25T17:00:00'),
+    end: new Date('2026-04-25T20:00:00'),
+    title: 'Escuela de Motociclismo · Exhibición',
+    place: 'Av. Álvaro Domecq',
+    type: 'motor',
+    icon: '🏁',
+    tags: ['exhibición']
+  },
+  {
+    start: new Date('2026-04-25T19:15:00'),
+    end: new Date('2026-04-25T20:30:00'),
+    title: 'DECUM',
+    place: 'Plaza de la Asunción',
+    type: 'music',
+    icon: '🎵',
+    tags: ['gratuito']
+  },
+  {
+    start: new Date('2026-04-25T19:30:00'),
+    end: new Date('2026-04-25T21:15:00'),
+    title: 'Malamanera',
+    place: 'Plaza del Arenal',
+    type: 'music',
+    icon: '🎵',
+    tags: ['gratuito']
+  },
+  {
+    start: new Date('2026-04-25T19:45:00'),
+    end: new Date('2026-04-25T20:30:00'),
+    title: 'DJ Barry',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'music',
+    icon: '🎧',
+    tags: ['DJ']
+  },
+  {
+    start: new Date('2026-04-25T20:00:00'),
+    end: new Date('2026-04-25T22:00:00'),
+    title: 'SoloFlow Freestyle · Show estilo libre',
+    place: 'Av. Álvaro Domecq',
+    type: 'motor',
+    icon: '🎆',
+    tags: ['espectáculo top', 'stunt']
+  },
+  {
+    start: new Date('2026-04-25T20:30:00'),
+    end: new Date('2026-04-25T22:00:00'),
+    title: 'Mario Díaz',
+    place: 'Plaza de la Asunción',
+    type: 'music',
+    icon: '🎤',
+    tags: ['gratuito']
+  },
+  {
+    start: new Date('2026-04-25T20:30:00'),
+    end: new Date('2026-04-25T22:00:00'),
+    title: 'Tributo a Marea',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'music',
+    icon: '🎸',
+    tags: ['tributo rock', 'popular']
+  },
+  {
+    start: new Date('2026-04-25T21:15:00'),
+    end: new Date('2026-04-25T23:00:00'),
+    title: 'Elioth',
+    place: 'Plaza del Arenal',
+    type: 'music',
+    icon: '🎵',
+    tags: ['gratuito']
+  },
+  {
+    start: new Date('2026-04-25T22:00:00'),
+    end: new Date('2026-04-25T23:30:00'),
+    title: 'Tomasito',
+    place: 'Plaza de la Asunción',
+    type: 'music',
+    icon: '🎤',
+    tags: ['concierto top', 'gratuito']
+  },
+  {
+    start: new Date('2026-04-25T22:00:00'),
+    end: new Date('2026-04-25T23:30:00'),
+    title: 'Tributo a Extremoduro',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'music',
+    icon: '🎸',
+    tags: ['tributo rock', 'popular']
+  },
+  {
+    start: new Date('2026-04-25T23:00:00'),
+    end: new Date('2026-04-26T00:30:00'),
+    title: 'DJ Frany',
+    place: 'Plaza del Arenal',
+    type: 'music',
+    icon: '🎧',
+    tags: ['DJ']
+  },
+  {
+    start: new Date('2026-04-25T23:30:00'),
+    end: new Date('2026-04-26T01:30:00'),
+    title: 'Abocajarro',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'music',
+    icon: '🎸',
+    tags: ['concierto']
+  },
+  {
+    start: new Date('2026-04-26T00:00:00'),
+    end: new Date('2026-04-26T02:00:00'),
+    title: 'DJ Prezkik',
+    place: 'Plaza de la Asunción',
+    type: 'music',
+    icon: '🎧',
+    tags: ['DJ', 'madrugada']
+  },
+
+  // ============ DOMINGO 26 ============
+  {
+    start: new Date('2026-04-26T11:00:00'),
+    end: new Date('2026-04-26T14:00:00'),
+    title: 'MotoGP · Entrenamientos + Carreras Moto3/Moto2',
+    place: 'Circuito Ángel Nieto',
+    type: 'motor',
+    icon: '🏁',
+    tags: ['circuito']
+  },
+  {
+    start: new Date('2026-04-26T13:15:00'),
+    end: new Date('2026-04-26T14:15:00'),
+    title: 'Espectáculo Zenón (infantil)',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'family',
+    icon: '🎪',
+    tags: ['infantil']
+  },
+  {
+    start: new Date('2026-04-26T14:00:00'),
+    end: new Date('2026-04-26T15:00:00'),
+    title: '🏆 CARRERA MOTOGP',
+    place: 'Circuito Ángel Nieto',
+    type: 'motor',
+    icon: '🏆',
+    tags: ['carrera', 'evento cumbre']
+  },
+  {
+    start: new Date('2026-04-26T14:15:00'),
+    end: new Date('2026-04-26T15:30:00'),
+    title: 'Tributo a Queen',
+    place: 'Alameda Vieja (Food Trucks)',
+    type: 'music',
+    icon: '👑',
+    tags: ['tributo', 'despedida']
+  }
+];
+
+let direction = null;
+let map = null;
+let userLocation = null; // {lat, lng} cuando usa geoloc
+
+function getNow() {
+  const urlT = new URLSearchParams(location.search).get('t');
+  if (urlT) return new Date(urlT);
+  return new Date();
+}
+
+function formatTime(d) {
+  return d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatDayName(d) {
+  const days = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
+}
+
+function getCutStatus(cut, now) {
+  if (now < cut.start) {
+    const diff = (cut.start - now) / 60000;
+    if (diff < 120) return 'soon';
+    return 'upcoming';
+  }
+  if (now >= cut.start && now < cut.end) return 'active';
+  return 'past';
+}
+
+function getActiveCuts(now) {
+  return CUTS.filter(c => getCutStatus(c, now) === 'active');
+}
+
+function getRelevantCuts(now) {
+  return CUTS.filter(c => {
+    const status = getCutStatus(c, now);
+    if (status === 'past' && (now - c.end) > 6 * 3600000) return false;
+    if (c.start.toDateString() === now.toDateString() || status === 'active' || status === 'soon') return true;
+    return c.end > now && (c.start - now) < 12 * 3600000;
+  });
+}
+
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) ** 2 + Math.cos(lat1 * Math.PI/180) * Math.cos(lat2 * Math.PI/180) * Math.sin(dLng/2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function estimateETA(distanceKm, now) {
+  let avgSpeed = 25;
+  const activeCuts = getActiveCuts(now);
+  if (activeCuts.some(c => !c.soft)) avgSpeed = 15;
+  if (activeCuts.some(c => c.id === 'retorno_circuito')) avgSpeed = 10;
+  return Math.ceil((distanceKm / avgSpeed) * 60);
+}
+
+function computeRecommendation(now, dir) {
+  const hour = now.getHours();
+  const dayOfWeek = now.getDay();
+
+  // Normalizar direcciones geoloc a las equivalentes para la lógica horaria
+  if (dir === 'to_parking_geo') dir = 'to_parking';
+  else if (dir === 'to_hipercor_geo') dir = 'from_parking';
+
+  if (now < EVENT_START || now > EVENT_END) {
+    return {
+      level: 'green',
+      label: 'Acceso normal',
+      headline: 'Circulación sin restricciones',
+      detail: 'El dispositivo del MotoGP no está activo. Puedes usar rutas habituales.',
+      window: null
+    };
+  }
+
+  if (dayOfWeek === 4) {
+    if (hour >= 18 && hour < 22) {
+      return {
+        level: 'red',
+        label: '🚨 Hora crítica',
+        headline: dir === 'to_parking' ? 'Caravana + Food Trucks + inauguración' : 'Salida muy complicada',
+        detail: dir === 'to_parking'
+          ? 'Entre 18:30 y 21:30 llegan ≈3.000 motos. Food Trucks abiertos en Alameda Vieja (inauguración 19:30). Si puedes, espera a después de medianoche.'
+          : 'Caravana Motera ocupa el eje norte. Sal por Corredera (NO San Agustín, Alameda Vieja ocupada) → Arcos → Ronda Sur → Blas Infante → Caballero Bonald.',
+        window: { type: 'bad', text: '⛔ Mala ventana · espera si puedes' }
+      };
+    }
+    if (hour >= 13 && hour < 18) {
+      return {
+        level: 'amber',
+        label: 'Precaución',
+        headline: 'Eje norte cortado + Food Trucks',
+        detail: dir === 'to_parking'
+          ? 'Alameda Cristina y Porvera cortadas. Food Trucks en Alameda Vieja. Entra por Ronda Sur → Medina → Corredera (NO San Agustín).'
+          : 'Sal por Corredera (NO San Agustín) → Medina → Arcos → Ronda Sur → Blas Infante → Caballero Bonald.',
+        window: { type: 'warn', text: '⚠️ Desvío obligatorio · usa Corredera' }
+      };
+    }
+    if (hour >= 12 && hour < 13) {
+      return {
+        level: 'amber',
+        label: 'Food Trucks abriendo',
+        headline: 'Alameda Vieja empezando a ocuparse',
+        detail: 'Feria de Food Trucks abre a las 12:00. Entra por Corredera, no por San Agustín.',
+        window: { type: 'warn', text: '⚠️ Food Trucks operativos' }
+      };
+    }
+    if (hour >= 22 || hour < 6) {
+      return {
+        level: 'amber',
+        label: 'Caravana + Food Trucks',
+        headline: 'Tráfico denso hasta 02:00',
+        detail: 'Caravana termina 22:00-00:00 y Food Trucks hasta 02:00. Mejor esperar.',
+        window: { type: 'warn', text: '⚠️ Mejor esperar a 02:00' }
+      };
+    }
+    return {
+      level: 'green',
+      label: 'Buen momento',
+      headline: 'Ventana óptima · antes de las 12:00',
+      detail: 'Antes de las 12:00 no hay Food Trucks ni cortes. Aprovecha ahora.',
+      window: { type: 'good', text: '✅ Buena ventana · aprovecha antes de las 12:00' }
+    };
+  }
+
+  if (dayOfWeek === 5) {
+    if (hour >= 19 && hour < 24) {
+      return {
+        level: 'red',
+        label: 'Acceso difícil',
+        headline: 'Concierto Arenal + Food Trucks',
+        detail: dir === 'to_parking'
+          ? 'Plaza peatonalizada hasta 02:00 Y Alameda Vieja con food trucks. Intenta por Corredera despacio. Si ves imposible, llama al parking (956 325 076).'
+          : 'Evita cruzar la plaza. Sal por Corredera (NO por San Agustín, la Alameda Vieja está ocupada). Luego Arcos → Ronda Sur → Blas Infante → Caballero Bonald.',
+        window: { type: 'bad', text: '⛔ Triple ocupación · Arenal + Alameda Vieja + Domecq' }
+      };
+    }
+    if (hour >= 15 && hour < 19) {
+      return {
+        level: 'amber',
+        label: 'Precaución',
+        headline: 'Domecq + Alameda Vieja activas',
+        detail: dir === 'to_parking'
+          ? 'Stunt en Domecq hasta 00:00 y food trucks en Alameda Vieja. Entra por Corredera (Medina → Esteve → Corredera). NO uses San Agustín.'
+          : 'Sal por Corredera → Arcos → Ronda Sur → Blas Infante → Caballero Bonald. NO Domecq (cortada) ni San Agustín (Alameda Vieja ocupada).',
+        window: { type: 'warn', text: '⚠️ Evita Domecq y San Agustín' }
+      };
+    }
+    if (hour >= 12 && hour < 15) {
+      return {
+        level: 'amber',
+        label: 'Alameda Vieja activa',
+        headline: 'Food Trucks abiertos',
+        detail: dir === 'to_parking'
+          ? 'Feria de Food Trucks en Alameda Vieja. Entra por Corredera (boca principal), NO por San Agustín.'
+          : 'Sal por Corredera. NO uses San Agustín, la Alameda Vieja está peatonalizada.',
+        window: { type: 'warn', text: '⚠️ Usa Corredera, no San Agustín' }
+      };
+    }
+    if (hour >= 0 && hour < 6) {
+      return {
+        level: 'amber',
+        label: 'Concierto acabando',
+        headline: 'Paciencia hasta 02:00',
+        detail: 'Concierto Arenal + Food Trucks hasta 02:00. Luego la plaza se despeja.',
+        window: { type: 'warn', text: '⚠️ Ocupado hasta 02:00' }
+      };
+    }
+    return {
+      level: 'green',
+      label: 'Buen momento',
+      headline: 'Ventana óptima antes de las 12:00',
+      detail: 'Desde las 12:00 abren los Food Trucks en Alameda Vieja. Desde 15:00 Domecq cortada. Desde 19:30 concierto Arenal.',
+      window: { type: 'good', text: '✅ Buena ventana · muévete antes de las 12:00' }
+    };
+  }
+
+  if (dayOfWeek === 6) {
+    if (hour >= 19 && hour < 24) {
+      return {
+        level: 'red',
+        label: 'Acceso muy difícil',
+        headline: 'Cuádruple evento activo',
+        detail: dir === 'to_parking'
+          ? 'Arenal (concierto) + Alameda Vieja (Food Trucks) + Domecq (stunt) + eje norte. Ambas bocas del parking complicadas. Si puedes, vuelve a pie o llama al 956 325 076.'
+          : 'Muy complicado salir. Si puedes, espera al final del concierto (02:00). Si sales, intenta Corredera despacio.',
+        window: { type: 'bad', text: '⛔ Cuatro eventos simultáneos' }
+      };
+    }
+    if (hour >= 13 && hour < 17) {
+      return {
+        level: 'red',
+        label: 'Dos plazas peatonales',
+        headline: 'Berza en el Arenal + Food Trucks',
+        detail: dir === 'to_parking'
+          ? 'Degustación en el Arenal Y Food Trucks en Alameda Vieja. Ambas bocas difíciles. Mejor entra por Corredera con mucho cuidado.'
+          : 'Ambas bocas con evento. Sal por Corredera despacio (NO San Agustín). Si bloqueado, llama a Policía Local.',
+        window: { type: 'bad', text: '⛔ Arenal + Alameda Vieja ocupadas' }
+      };
+    }
+    if (hour >= 15 && hour < 19) {
+      return {
+        level: 'amber',
+        label: 'Precaución',
+        headline: 'Domecq + Food Trucks',
+        detail: dir === 'to_parking'
+          ? 'Stunt en Domecq y Food Trucks en Alameda Vieja. Entra por Corredera (NO San Agustín).'
+          : 'Sal por Corredera → Arcos → Ronda Sur → Blas Infante. NO uses Domecq ni San Agustín.',
+        window: { type: 'warn', text: '⚠️ Sal pronto o espera a 02:00' }
+      };
+    }
+    if (hour >= 12 && hour < 13) {
+      return {
+        level: 'amber',
+        label: 'Food Trucks abriendo',
+        headline: 'Alameda Vieja ocupándose',
+        detail: 'Food Trucks abren a las 12:00 y la Berza empieza a las 13:00. Si te mueves ya, por Corredera.',
+        window: { type: 'warn', text: '⚠️ Última ventana antes de la Berza' }
+      };
+    }
+    if (hour >= 0 && hour < 6) {
+      return {
+        level: 'amber',
+        label: 'Eventos acabando',
+        headline: 'Paciencia hasta 02:00',
+        detail: 'Cuando acaben concierto y food trucks (02:00) todo se despeja.',
+        window: { type: 'warn', text: '⚠️ Espera a 02:00' }
+      };
+    }
+    return {
+      level: 'green',
+      label: 'Ventana óptima',
+      headline: 'Aprovecha antes de las 12:00',
+      detail: 'Desde 12:00 Food Trucks, 13:00 Berza Arenal, 15:00 Domecq cortada. ¡Muévete YA!',
+      window: { type: 'good', text: '✅ Última ventana del día' }
+    };
+  }
+
+  if (dayOfWeek === 0) {
+    if (hour >= 15 && hour < 19) {
+      return {
+        level: 'red',
+        label: 'Retorno del circuito',
+        headline: 'Rondas colapsadas',
+        detail: dir === 'to_parking'
+          ? 'Tráfico masivo de regreso. Rondas saturadas. Espera a después de las 19:00. Food Trucks aún activos (usa Corredera).'
+          : 'Si puedes, espera. Blas Infante y rondas muy cargadas. No uses San Agustín (Food Trucks aún).',
+        window: { type: 'bad', text: '⛔ Tráfico denso · espera a 19:00' }
+      };
+    }
+    if (hour >= 12 && hour < 15) {
+      return {
+        level: 'amber',
+        label: 'Carrera + Food Trucks',
+        headline: 'Centro tranquilo, último día Food Trucks',
+        detail: 'MotoGP en directo. Food Trucks en Alameda Vieja (tributo Queen 14:15). Entra por Corredera.',
+        window: { type: 'warn', text: '⚠️ Ventana corta · no uses San Agustín' }
+      };
+    }
+    if (hour >= 19 && hour < 22) {
+      return {
+        level: 'amber',
+        label: 'Food Trucks últimas horas',
+        headline: 'Alameda Vieja aún activa',
+        detail: 'Food Trucks cierran sobre las 22:00. Entra por Corredera.',
+        window: { type: 'warn', text: '⚠️ Corredera hasta 22:00' }
+      };
+    }
+    if (hour >= 22) {
+      return {
+        level: 'green',
+        label: 'Todo normalizándose',
+        headline: 'Fin del dispositivo',
+        detail: 'Food Trucks terminando. Circulación normal.',
+        window: { type: 'good', text: '✅ Acceso fluido' }
+      };
+    }
+    return {
+      level: 'green',
+      label: 'Día de carrera',
+      headline: 'Centro tranquilo esta mañana',
+      detail: 'Desde 12:00 abren los Food Trucks (Alameda Vieja). Evita rondas entre 15:00-19:00.',
+      window: { type: 'good', text: '✅ Buena ventana antes de 12:00' }
+    };
+  }
+
+  return {
+    level: 'green',
+    label: 'Acceso normal',
+    headline: 'Circulación estándar',
+    detail: 'No hay eventos especiales ahora.',
+    window: null
+  };
+}
+
+function getParkingAccessInfo(now) {
+  const activeCuts = getActiveCuts(now);
+  const arenalOcupado = activeCuts.some(c => c.soft && c.coords[0] && c.coords[0][0] === 36.6848);
+  const alamedaViejaOcupada = activeCuts.some(c => c.alamedavieja);
+
+  // Decidir el punto de aproximación RODADO al parking.
+  // - Normal o Alameda Vieja ocupada: aproximación por Plaza Angustias (sur) → Corredera (ACIRE autorizado)
+  // - Solo Arenal ocupado: aproximación por Mamelón/Pozuelo (norte) → San Agustín (ACIRE autorizado)
+  // - Ambos ocupados: forzar Plaza Angustias con aviso crítico
+
+  let approach, warning = null;
+
+  if (arenalOcupado && alamedaViejaOcupada) {
+    approach = WP.plaza_angustias;
+    warning = 'dual';
+  } else if (alamedaViejaOcupada) {
+    approach = WP.plaza_angustias;
+    warning = 'alameda_vieja';
+  } else if (arenalOcupado) {
+    approach = WP.calle_pozuelo;
+    warning = 'arenal';
+  } else {
+    approach = WP.plaza_angustias;
+    warning = null;
+  }
+
+  return { access: approach, warning, arenalOcupado, alamedaViejaOcupada };
+}
+
+function getRouteWaypoints(dir, now) {
+  const accessInfo = getParkingAccessInfo(now);
+  const approach = accessInfo.access;
+
+  if (dir === 'to_parking') {
+    // Desde Hipercor (norte) al parking: bajar por oeste → Ronda Sur → aproximación
+    return {
+      origin: HIPERCOR,
+      destination: PARKING,
+      accessPoint: approach,
+      accessInfo: accessInfo,
+      waypoints: [
+        WP.caballero_bonald,
+        WP.blas_infante,
+        WP.ronda_sur,
+        WP.cruce_cadiz_arcos,
+        approach
+      ]
+    };
+  }
+  if (dir === 'from_parking') {
+    return {
+      origin: PARKING,
+      destination: HIPERCOR,
+      accessPoint: approach,
+      accessInfo: accessInfo,
+      waypoints: [
+        approach,
+        WP.cruce_cadiz_arcos,
+        WP.ronda_sur,
+        WP.blas_infante,
+        WP.caballero_bonald
+      ]
+    };
+  }
+
+  // === RUTAS DESDE UBICACIÓN ACTUAL ===
+  if (dir === 'to_parking_geo' && userLocation) {
+    const origin = { lat: userLocation.lat, lng: userLocation.lng, name: 'Tu ubicación' };
+    const quadrant = getQuadrant(origin, PARKING);
+    return {
+      origin: origin,
+      destination: PARKING,
+      accessPoint: approach,
+      accessInfo: accessInfo,
+      waypoints: getSmartWaypointsToParking(quadrant, approach),
+      geoQuadrant: quadrant
+    };
+  }
+  if (dir === 'to_hipercor_geo' && userLocation) {
+    const origin = { lat: userLocation.lat, lng: userLocation.lng, name: 'Tu ubicación' };
+    const quadrant = getQuadrant(origin, HIPERCOR);
+    return {
+      origin: origin,
+      destination: HIPERCOR,
+      accessPoint: null,
+      accessInfo: accessInfo,
+      waypoints: getSmartWaypointsToHipercor(origin, quadrant),
+      geoQuadrant: quadrant
+    };
+  }
+
+  // Fallback
+  return {
+    origin: HIPERCOR,
+    destination: PARKING,
+    accessPoint: approach,
+    accessInfo: accessInfo,
+    waypoints: [WP.caballero_bonald, WP.blas_infante, WP.ronda_sur, WP.cruce_cadiz_arcos, approach]
+  };
+}
+
+// Determina desde qué cuadrante viene el usuario respecto al destino
+function getQuadrant(origin, destination) {
+  const dLat = origin.lat - destination.lat;
+  const dLng = origin.lng - destination.lng;
+  // umbral ~0.003 grados ≈ 330m
+  const isNorth = dLat > 0.003;
+  const isSouth = dLat < -0.003;
+  const isEast = dLng > 0.003;
+  const isWest = dLng < -0.003;
+  // Distancia en km
+  const distKm = haversine(origin.lat, origin.lng, destination.lat, destination.lng);
+
+  if (distKm < 0.4) return 'very_close';
+  if (isNorth && isEast) return 'northeast';
+  if (isNorth && isWest) return 'northwest';
+  if (isSouth && isEast) return 'southeast';
+  if (isSouth && isWest) return 'southwest';
+  if (isNorth) return 'north';
+  if (isSouth) return 'south';
+  if (isEast) return 'east';
+  if (isWest) return 'west';
+  return 'center';
+}
+
+// Rutas inteligentes AL PARKING según cuadrante del usuario (SOLO calles rodadas)
+function getSmartWaypointsToParking(quadrant, approach) {
+  switch (quadrant) {
+    case 'very_close':
+      // Ya está muy cerca, solo el punto de aproximación rodado
+      return [approach];
+
+    case 'north':
+    case 'northeast':
+    case 'northwest':
+      // Desde el norte: siempre por el oeste y sur para evitar cortes (solo rodadas)
+      return [
+        WP.caballero_bonald,
+        WP.blas_infante,
+        WP.ronda_sur,
+        WP.cruce_cadiz_arcos,
+        approach
+      ];
+
+    case 'south':
+    case 'southwest':
+      // Desde el sur: directo por Ronda Sur
+      return [
+        WP.ronda_sur,
+        WP.cruce_cadiz_arcos,
+        approach
+      ];
+
+    case 'southeast':
+    case 'east':
+      // Desde el sureste/este: entra por cruce Cádiz/Arcos
+      return [
+        WP.cruce_cadiz_arcos,
+        approach
+      ];
+
+    case 'west':
+      // Desde el oeste: directo por Blas Infante → Ronda Sur
+      return [
+        WP.blas_infante,
+        WP.ronda_sur,
+        WP.cruce_cadiz_arcos,
+        approach
+      ];
+
+    case 'center':
+    default:
+      // Del centro: aproximación directa
+      return [approach];
+  }
+}
+
+// Rutas inteligentes A HIPERCOR según cuadrante del usuario (SOLO calles rodadas)
+function getSmartWaypointsToHipercor(origin, quadrant) {
+  // Hipercor está al norte. Si el usuario está cerca del centro-sur, rodear por el oeste.
+  const userNearCenter = Math.abs(origin.lat - PARKING.lat) < 0.008 && Math.abs(origin.lng - PARKING.lng) < 0.008;
+
+  if (userNearCenter) {
+    // Desde el centro: hay que rodear por el oeste (salir por Plaza Angustias → Honda → Cádiz → Ronda Sur → Blas Infante → Caballero Bonald)
+    return [
+      WP.plaza_angustias,
+      WP.cruce_cadiz_arcos,
+      WP.ronda_sur,
+      WP.blas_infante,
+      WP.caballero_bonald
+    ];
+  }
+
+  switch (quadrant) {
+    case 'very_close':
+      return [];
+
+    case 'south':
+    case 'southwest':
+      return [
+        WP.blas_infante,
+        WP.caballero_bonald
+      ];
+
+    case 'southeast':
+    case 'east':
+      return [
+        WP.ronda_sur,
+        WP.blas_infante,
+        WP.caballero_bonald
+      ];
+
+    case 'west':
+      return [WP.caballero_bonald];
+
+    case 'north':
+    case 'northeast':
+    case 'northwest':
+    default:
+      return [];
+  }
+}
+
+function generateRouteSteps(dir, now) {
+  const activeCuts = getActiveCuts(now);
+  const hasAlamedaCortada = activeCuts.some(c => c.id === 'alameda_cristina');
+  const hasDomecqCortada = activeCuts.some(c => c.id.startsWith('alvaro_domecq'));
+  const accessInfo = getParkingAccessInfo(now);
+  const { arenalOcupado, alamedaViejaOcupada, warning } = accessInfo;
+
+  // ========== RUTAS GEOLOC: AL PARKING ==========
+  if (dir === 'to_parking_geo' && userLocation) {
+    const route = getRouteWaypoints(dir, now);
+    const quadrant = route.geoQuadrant;
+    const steps = [];
+
+    // Step 1: Salida contextual según cuadrante
+    if (quadrant === 'very_close') {
+      steps.push({
+        text: 'Estás a menos de 400 m del parking.',
+        note: 'Trayecto muy corto. Sigue las señales al aparcamiento.',
+        type: 'normal'
+      });
+    } else if (quadrant === 'north' || quadrant === 'northeast' || quadrant === 'northwest') {
+      steps.push({
+        text: 'Sal hacia el oeste desde tu ubicación.',
+        note: (hasDomecqCortada || hasAlamedaCortada)
+          ? '⚠️ NO tires por Álvaro Domecq, Alameda Cristina ni Av. de Europa (cortadas).'
+          : 'Evita el eje norte (Álvaro Domecq / Europa).',
+        type: (hasDomecqCortada || hasAlamedaCortada) ? 'alert' : 'warn'
+      });
+      steps.push({ text: 'Baja por Avenida Caballero Bonald.', note: 'Bordea el centro por el oeste.', type: 'normal' });
+      steps.push({ text: 'Continúa por Avenida Blas Infante (Ronda Oeste).', note: 'Mantente en la ronda exterior, vía rodada amplia.', type: 'normal' });
+      steps.push({ text: 'Enlaza con la Ronda Sur (Av. Amor de Dios).', note: 'Bordea el centro por el sur.', type: 'normal' });
+      steps.push({ text: 'Entra por Calle Cádiz → Calle Arcos → Calle Honda.', note: 'Acceso sur al casco histórico (todas rodadas).', type: 'normal' });
+      steps.push({ text: 'Plaza de las Angustias.', note: 'Hub rodado para acceder al parking.', type: 'normal' });
+    } else if (quadrant === 'south' || quadrant === 'southwest') {
+      steps.push({ text: 'Dirígete a la Ronda Sur (Av. Amor de Dios).', note: 'Ya estás en la zona sur, ruta natural.', type: 'normal' });
+      steps.push({ text: 'Entra por Calle Cádiz → Calle Arcos → Calle Honda.', note: 'Acceso sur al centro (rodadas).', type: 'normal' });
+      steps.push({ text: 'Plaza de las Angustias.', note: 'Hub rodado al parking.', type: 'normal' });
+    } else if (quadrant === 'southeast' || quadrant === 'east') {
+      steps.push({ text: 'Accede por Calle Cádiz → Calle Arcos → Calle Honda.', note: 'Vías rodadas. Evita cruzar el centro norte.', type: 'normal' });
+      steps.push({ text: 'Plaza de las Angustias.', note: 'Hub rodado al parking.', type: 'normal' });
+    } else if (quadrant === 'west') {
+      steps.push({ text: 'Accede por Ronda Oeste (Av. Blas Infante).', note: 'Sigue por el oeste hacia la Ronda Sur.', type: 'normal' });
+      steps.push({ text: 'Ronda Sur → Calle Cádiz → Calle Honda → Plaza Angustias.', note: 'Acceso sur rodado.', type: 'normal' });
+    } else {
+      steps.push({ text: 'Dirígete a Plaza de las Angustias.', note: 'Hub rodado, es por donde se accede al parking.', type: 'normal' });
+    }
+
+    // Último tramo: acceso ACIRE al parking (solo residentes/usuarios del parking)
+    if (warning === 'dual') {
+      steps.push({
+        text: '⚠️ Desde Plaza Angustias → Calle Corredera → PARKING.',
+        note: 'Ambas bocas complicadas (food trucks + plaza Arenal con evento). Al llegar a Corredera, avisa a la Policía que vas al parking. Tramo ACIRE con barrera. Si ves imposible, llama al 956 325 076.',
+        type: 'alert'
+      });
+    } else if (warning === 'alameda_vieja') {
+      steps.push({
+        text: 'Desde Plaza Angustias → Calle Corredera → Rampa parking.',
+        note: '⚠️ Tramo ACIRE (indica que vas al parking a la Policía). NO intentes San Agustín: la Alameda Vieja tiene Food Trucks. Lectura automática de matrícula en barrera.',
+        type: 'warn'
+      });
+    } else if (warning === 'arenal') {
+      steps.push({
+        text: 'Desde el norte del centro (Mamelón) → Calle Pozuelo/Santa María → Calle San Agustín → Rampa parking.',
+        note: '⚠️ Plaza del Arenal peatonalizada. Usa la boca de San Agustín (tramo ACIRE). Indica a Policía que vas al parking.',
+        type: 'warn'
+      });
+    } else {
+      steps.push({
+        text: 'Desde Plaza Angustias → Calle Corredera → Rampa parking.',
+        note: 'Tramo ACIRE con lectura automática de matrícula. Corredera es peatonal excepto para usuarios del parking autorizados.',
+        type: 'normal'
+      });
+    }
+    return steps;
+  }
+
+  // ========== RUTAS GEOLOC: A HIPERCOR ==========
+  if (dir === 'to_hipercor_geo' && userLocation) {
+    const route = getRouteWaypoints(dir, now);
+    const quadrant = route.geoQuadrant;
+    const distKm = haversine(userLocation.lat, userLocation.lng, HIPERCOR.lat, HIPERCOR.lng);
+    const userNearCenter = Math.abs(userLocation.lat - PARKING.lat) < 0.008 && Math.abs(userLocation.lng - PARKING.lng) < 0.008;
+    const steps = [];
+
+    if (quadrant === 'very_close') {
+      steps.push({ text: 'Ya estás muy cerca de Hipercor.', note: 'Trayecto muy corto.', type: 'normal' });
+      return steps;
+    }
+
+    if (userNearCenter) {
+      // Está en el centro, hay que rodear por el oeste
+      steps.push({
+        text: 'Sal del centro hacia el sur.',
+        note: (hasAlamedaCortada || hasDomecqCortada)
+          ? '⚠️ NO intentes subir por Alameda Cristina ni Álvaro Domecq (cortadas). Hay que dar un rodeo por el oeste.'
+          : 'Evita el eje norte-sur directo, hay mucho tráfico del GP.',
+        type: (hasAlamedaCortada || hasDomecqCortada) ? 'alert' : 'warn'
+      });
+      steps.push({ text: 'Calle Cádiz → Ronda Sur (Av. Amor de Dios).', note: 'Sal del centro por el sur.', type: 'normal' });
+      steps.push({ text: 'Ronda Oeste (Av. Blas Infante) hacia el norte.', note: 'Sube bordeando por el oeste.', type: 'normal' });
+      steps.push({ text: 'Avenida Caballero Bonald hacia zona norte.', note: 'Subida hacia Hipercor.', type: 'normal' });
+      steps.push({
+        text: 'Llegada a Hipercor / zona norte.',
+        note: 'Evita Álvaro Domecq y Av. de Europa si están cortadas.',
+        type: hasDomecqCortada ? 'alert' : 'normal'
+      });
+    } else if (quadrant === 'south' || quadrant === 'southwest') {
+      steps.push({ text: 'Dirígete a la Ronda Oeste (Av. Blas Infante).', note: 'Sube por el oeste.', type: 'normal' });
+      steps.push({ text: 'Avenida Caballero Bonald.', note: 'Subida hacia la zona norte.', type: 'normal' });
+      steps.push({
+        text: 'Llegada a Hipercor / zona norte.',
+        note: hasDomecqCortada ? '⚠️ Evita Domecq (cortada).' : 'Destino.',
+        type: hasDomecqCortada ? 'alert' : 'normal'
+      });
+    } else if (quadrant === 'southeast' || quadrant === 'east') {
+      steps.push({ text: 'Evita el centro: rodea por la Ronda Este/Sur.', note: 'No cruces por Alameda Cristina.', type: 'warn' });
+      steps.push({ text: 'Ronda Sur → Blas Infante → Caballero Bonald.', note: 'Sube por el oeste.', type: 'normal' });
+      steps.push({
+        text: 'Llegada a Hipercor.',
+        note: hasDomecqCortada ? '⚠️ Evita Domecq.' : 'Destino.',
+        type: hasDomecqCortada ? 'alert' : 'normal'
+      });
+    } else if (quadrant === 'west') {
+      steps.push({ text: 'Sube por Avenida Caballero Bonald.', note: 'Ruta directa desde el oeste.', type: 'normal' });
+      steps.push({
+        text: 'Llegada a Hipercor.',
+        note: hasDomecqCortada ? '⚠️ Evita Domecq (cortada).' : 'Destino.',
+        type: hasDomecqCortada ? 'alert' : 'normal'
+      });
+    } else {
+      // Desde norte (ya cerca)
+      steps.push({ text: 'Ya estás en zona norte, llegada cercana.', note: 'Evita Álvaro Domecq y Av. de Europa si están cortadas.', type: hasDomecqCortada ? 'alert' : 'normal' });
+      steps.push({ text: 'Llegada a Hipercor.', note: 'Destino.', type: 'normal' });
+    }
+
+    return steps;
+  }
+
+  if (dir === 'to_parking') {
+    const steps = [
+      {
+        text: 'Sal de Hipercor hacia el oeste.',
+        note: 'IMPORTANTE: NO tires por Álvaro Domecq ni por Av. de Europa.',
+        type: hasDomecqCortada ? 'alert' : 'warn'
+      },
+      {
+        text: 'Baja por Avenida Caballero Bonald.',
+        note: 'Bordea el centro histórico por el oeste (vía rodada amplia).',
+        type: 'normal'
+      },
+      {
+        text: 'Continúa por Avenida Blas Infante (Ronda Oeste).',
+        note: 'Mantente en la ronda exterior.',
+        type: 'normal'
+      },
+      {
+        text: 'Enlaza con la Ronda Sur (Av. Amor de Dios).',
+        note: 'Sigue bordeando el centro por el sur.',
+        type: 'normal'
+      },
+      {
+        text: 'Calle Cádiz → Calle Arcos → Calle Honda.',
+        note: 'Entrada sur al casco histórico. Todas rodadas.',
+        type: 'normal'
+      },
+      {
+        text: 'Plaza de las Angustias.',
+        note: 'Hub rodado para acceder al parking. Desde aquí hay control de Policía durante el GP.',
+        type: 'normal'
+      }
+    ];
+
+    // Último tramo: ACIRE al parking
+    if (warning === 'dual') {
+      steps.push({
+        text: '⚠️ Plaza Angustias → Calle Corredera → PARKING.',
+        note: 'Ambas bocas complicadas. Indica a Policía que vas al parking. Corredera es peatonal excepto usuarios autorizados. Si ves imposible, llama al 956 325 076.',
+        type: 'alert'
+      });
+    } else if (warning === 'alameda_vieja') {
+      steps.push({
+        text: 'Plaza Angustias → Calle Corredera → Rampa parking.',
+        note: '⚠️ Tramo ACIRE (indica a Policía que vas al parking). NO uses San Agustín: Alameda Vieja con Food Trucks. Lectura automática de matrícula en barrera.',
+        type: 'warn'
+      });
+    } else if (warning === 'arenal') {
+      steps.push({
+        text: 'Desvíate por Mamelón → Calle Pozuelo/Santa María → Calle San Agustín.',
+        note: '⚠️ Plaza Arenal peatonalizada. Entra al parking por boca de San Agustín (tramo ACIRE). Avisa a Policía que vas al parking.',
+        type: 'warn'
+      });
+    } else {
+      steps.push({
+        text: 'Plaza Angustias → Calle Corredera → Rampa parking.',
+        note: 'Tramo ACIRE con lectura automática de matrícula. Corredera es peatonal excepto para usuarios del parking.',
+        type: 'normal'
+      });
+    }
+    return steps;
+  }
+
+  if (dir === 'from_parking') {
+    const steps = [];
+
+    // Salida del parking (tramo ACIRE)
+    if (warning === 'dual') {
+      steps.push({
+        text: '⚠️ Sal del parking por Corredera con cuidado.',
+        note: 'Arenal y Alameda Vieja con evento. Si ves peatones bloqueando el paso, espera o llama a Policía Local 956 14 93 00.',
+        type: 'alert'
+      });
+    } else if (warning === 'alameda_vieja') {
+      steps.push({
+        text: 'Sal del parking por rampa de Corredera.',
+        note: '⚠️ NO salgas por San Agustín: la Alameda Vieja está ocupada con Food Trucks.',
+        type: 'warn'
+      });
+    } else if (warning === 'arenal') {
+      steps.push({
+        text: 'Sal por rampa de San Agustín (boca alternativa).',
+        note: '⚠️ Plaza Arenal peatonalizada. Sal por el norte.',
+        type: 'warn'
+      });
+    } else {
+      steps.push({
+        text: 'Sal del parking por rampa de Calle Corredera.',
+        note: 'Salida principal (tramo ACIRE).',
+        type: 'normal'
+      });
+    }
+
+    // Ruta rodada de vuelta a Hipercor
+    if (warning === 'arenal') {
+      // Salida por San Agustín: ruta por el norte del casco
+      steps.push({
+        text: 'Calle Santa María → Mamelón.',
+        note: 'Dirígete al norte por calles rodadas.',
+        type: 'normal'
+      });
+    } else {
+      // Salida por Corredera: ruta por el sur
+      steps.push({
+        text: 'Plaza de las Angustias.',
+        note: 'Hub rodado, salida natural hacia el sur.',
+        type: 'normal'
+      });
+      steps.push({
+        text: 'Calle Honda → Calle Arcos → Calle Cádiz.',
+        note: 'Dirígete al sur del centro (todas rodadas).',
+        type: 'normal'
+      });
+      steps.push({
+        text: 'Ronda Sur (Av. Amor de Dios) hacia el oeste.',
+        note: 'Sal del centro por la ronda.',
+        type: 'normal'
+      });
+    }
+    steps.push({
+      text: 'Ronda Oeste (Av. Blas Infante) hacia el norte.',
+      note: 'Bordea por el oeste. NO cruces el centro.',
+      type: (hasDomecqCortada || hasAlamedaCortada) ? 'alert' : 'normal'
+    });
+    steps.push({
+      text: 'Avenida Caballero Bonald.',
+      note: 'Subida hacia la zona norte.',
+      type: 'normal'
+    });
+    steps.push({
+      text: 'Llegada a Hipercor / zona norte.',
+      note: 'Evita Álvaro Domecq y Av. de Europa si están cortadas.',
+      type: hasDomecqCortada ? 'alert' : 'normal'
+    });
+    return steps;
+  }
+}
+
+function getCriticalWaypoints(route) {
+  // Selecciona 1-2 waypoints más representativos para inyectar en la URL de mapas.
+  // Solo waypoints de CALLES RODADAS (evitar peatonales).
+  const wp = route.waypoints;
+  if (!wp || wp.length === 0) return [];
+  if (wp.length === 1) return wp;
+  if (wp.length === 2) return wp;
+
+  const names = wp.map(w => w.name);
+
+  // Rutas al parking: queremos forzar rodeo oeste-sur evitando el eje norte cortado
+  if (route.destination === PARKING) {
+    const result = [];
+    // Primero, el punto del oeste/sur más alejado
+    if (names.indexOf('Av. Blas Infante') >= 0) result.push(wp[names.indexOf('Av. Blas Infante')]);
+    else if (names.indexOf('Ronda Sur') >= 0) result.push(wp[names.indexOf('Ronda Sur')]);
+    // Segundo, el punto de aproximación al parking (hub rodado)
+    if (names.indexOf('Plaza de las Angustias') >= 0) result.push(wp[names.indexOf('Plaza de las Angustias')]);
+    else if (names.indexOf('Calle Pozuelo/Santa María') >= 0) result.push(wp[names.indexOf('Calle Pozuelo/Santa María')]);
+    else if (names.indexOf('Cruce Cádiz/Arcos') >= 0) result.push(wp[names.indexOf('Cruce Cádiz/Arcos')]);
+    if (result.length >= 1) return result;
+    return [wp[wp.length - 1]];
+  }
+
+  // Rutas a Hipercor: forzar subida por el oeste
+  const result = [];
+  if (names.indexOf('Cruce Cádiz/Arcos') >= 0) result.push(wp[names.indexOf('Cruce Cádiz/Arcos')]);
+  else if (names.indexOf('Ronda Sur') >= 0) result.push(wp[names.indexOf('Ronda Sur')]);
+  if (names.indexOf('Av. Blas Infante') >= 0) result.push(wp[names.indexOf('Av. Blas Infante')]);
+  else if (names.indexOf('Av. Caballero Bonald') >= 0) result.push(wp[names.indexOf('Av. Caballero Bonald')]);
+  if (result.length >= 1) return result;
+  return [wp[Math.floor(wp.length / 2)]];
+}
+
+function buildAppleMapsUrl(route) {
+  const saddr = route.origin.lat + ',' + route.origin.lng;
+  const lastStop = route.destination.lat + ',' + route.destination.lng;
+  const criticalWaypoints = getCriticalWaypoints(route);
+  const waypointStr = criticalWaypoints.map(w => w.lat + ',' + w.lng).join('+to:');
+  const daddr = waypointStr ? waypointStr + '+to:' + lastStop : lastStop;
+  return 'http://maps.apple.com/?saddr=' + saddr + '&daddr=' + daddr + '&dirflg=d';
+}
+
+function buildGoogleMapsUrl(route) {
+  const origin = route.origin.lat + ',' + route.origin.lng;
+  const destination = route.destination.lat + ',' + route.destination.lng;
+  const criticalWaypoints = getCriticalWaypoints(route);
+  const waypoints = criticalWaypoints.map(w => w.lat + ',' + w.lng).join('|');
+  const waypointsParam = waypoints ? '&waypoints=' + encodeURIComponent(waypoints) : '';
+  return 'https://www.google.com/maps/dir/?api=1&origin=' + origin + '&destination=' + destination + waypointsParam + '&travelmode=driving';
+}
+
+function buildWazeUrl(route) {
+  return 'https://waze.com/ul?ll=' + route.destination.lat + ',' + route.destination.lng + '&navigate=yes';
+}
+
+function openAppleMaps(e) {
+  if (!direction) return false;
+  const route = getRouteWaypoints(direction, getNow());
+  window.location.href = buildAppleMapsUrl(route);
+  if (e) e.preventDefault();
+  return false;
+}
+
+function openGoogleMaps(e) {
+  if (!direction) return false;
+  const route = getRouteWaypoints(direction, getNow());
+  window.open(buildGoogleMapsUrl(route), '_blank');
+  if (e) e.preventDefault();
+  return false;
+}
+
+function openWaze(e) {
+  if (!direction) return false;
+  const route = getRouteWaypoints(direction, getNow());
+  window.open(buildWazeUrl(route), '_blank');
+  if (e) e.preventDefault();
+  return false;
+}
+
+function selectDirection(dir) {
+  direction = dir;
+  document.getElementById('directionSelector').classList.add('hidden');
+  document.getElementById('destinationPicker').classList.add('hidden');
+  document.getElementById('geoLoading').classList.add('hidden');
+  document.getElementById('geoError').classList.add('hidden');
+  document.getElementById('directionBanner').classList.remove('hidden');
+  document.getElementById('statusHero').classList.remove('hidden');
+  document.getElementById('appleMapsBtn').classList.remove('hidden');
+  document.getElementById('mapsRow').classList.remove('hidden');
+  document.getElementById('infoGrid').classList.remove('hidden');
+  document.getElementById('mapSection').classList.remove('hidden');
+  document.getElementById('routeSection').classList.remove('hidden');
+
+  render();
+  initMap();
+
+  setTimeout(() => {
+    document.getElementById('statusHero').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 100);
+
+  if (window._refreshInterval) clearInterval(window._refreshInterval);
+  window._refreshInterval = setInterval(() => { render(); renderEvents(); }, 60000);
+}
+
+function resetDirection() {
+  direction = null;
+  userLocation = null;
+  document.getElementById('directionSelector').classList.remove('hidden');
+  document.getElementById('destinationPicker').classList.add('hidden');
+  document.getElementById('geoLoading').classList.add('hidden');
+  document.getElementById('geoError').classList.add('hidden');
+  document.getElementById('directionBanner').classList.add('hidden');
+  document.getElementById('statusHero').classList.add('hidden');
+  document.getElementById('appleMapsBtn').classList.add('hidden');
+  document.getElementById('mapsRow').classList.add('hidden');
+  document.getElementById('infoGrid').classList.add('hidden');
+  document.getElementById('mapSection').classList.add('hidden');
+  document.getElementById('routeSection').classList.add('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ===== GEOLOCALIZACIÓN =====
+function startGeoFlow() {
+  // Ocultar el selector y error previo, mostrar loading
+  document.getElementById('directionSelector').classList.add('hidden');
+  document.getElementById('geoError').classList.add('hidden');
+  document.getElementById('destinationPicker').classList.add('hidden');
+  document.getElementById('geoLoading').classList.remove('hidden');
+
+  if (!navigator.geolocation) {
+    showGeoError('📵 Navegador sin soporte', 'Tu navegador no soporta geolocalización. Usa una de las otras opciones.');
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      userLocation = {
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude,
+        accuracy: pos.coords.accuracy
+      };
+      showDestinationPicker();
+    },
+    (err) => {
+      let title = 'No se pudo obtener la ubicación';
+      let msg = 'Intenta de nuevo o usa una de las otras opciones.';
+      if (err.code === 1) {
+        title = '🔒 Permiso denegado';
+        msg = 'Has denegado el acceso a la ubicación. Ve a los ajustes del navegador y actívalo para este sitio, o usa una de las otras opciones.';
+      } else if (err.code === 2) {
+        title = '📡 Sin señal GPS';
+        msg = 'No se pudo determinar tu ubicación. Prueba a salir a un espacio abierto o desactivar y activar el WiFi.';
+      } else if (err.code === 3) {
+        title = '⏱️ Tiempo agotado';
+        msg = 'La búsqueda tardó demasiado. Intenta de nuevo.';
+      }
+      showGeoError(title, msg);
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }
+  );
+}
+
+function showGeoError(title, msg) {
+  document.getElementById('geoLoading').classList.add('hidden');
+  document.getElementById('geoErrorTitle').textContent = title;
+  document.getElementById('geoErrorMsg').textContent = msg;
+  document.getElementById('geoError').classList.remove('hidden');
+}
+
+function showDestinationPicker() {
+  document.getElementById('geoLoading').classList.add('hidden');
+  document.getElementById('geoError').classList.add('hidden');
+
+  // Rellenar info del usuario
+  const userText = document.getElementById('userLocationText');
+  const distToP = haversine(userLocation.lat, userLocation.lng, PARKING.lat, PARKING.lng);
+  const distToH = haversine(userLocation.lat, userLocation.lng, HIPERCOR.lat, HIPERCOR.lng);
+
+  const accuracyTxt = userLocation.accuracy ? ' (±' + Math.round(userLocation.accuracy) + ' m)' : '';
+  userText.textContent = 'lat ' + userLocation.lat.toFixed(4) + ', lng ' + userLocation.lng.toFixed(4) + accuracyTxt;
+
+  const distToParkEl = document.getElementById('distToParking');
+  const distToHiperEl = document.getElementById('distToHipercor');
+  distToParkEl.textContent = formatDist(distToP) + ' aprox.';
+  distToHiperEl.textContent = formatDist(distToH) + ' aprox.';
+
+  document.getElementById('destinationPicker').classList.remove('hidden');
+}
+
+function formatDist(km) {
+  if (km < 1) return Math.round(km * 1000) + ' m';
+  return km.toFixed(1) + ' km';
+}
+
+function cancelGeoFlow() {
+  userLocation = null;
+  document.getElementById('geoLoading').classList.add('hidden');
+  document.getElementById('geoError').classList.add('hidden');
+  document.getElementById('destinationPicker').classList.add('hidden');
+  document.getElementById('directionSelector').classList.remove('hidden');
+}
+
+function render() {
+  const now = getNow();
+  if (!direction) {
+    renderCuts(now);
+    return;
+  }
+
+  const rec = computeRecommendation(now, direction);
+  const route = getRouteWaypoints(direction, now);
+
+  let desc;
+  if (direction === 'to_parking') {
+    desc = '🏬 Hipercor → 🅿️ Parking Arenal';
+  } else if (direction === 'from_parking') {
+    desc = '🅿️ Parking Arenal → 🏬 Hipercor';
+  } else if (direction === 'to_parking_geo') {
+    desc = '📍 Tu ubicación → 🅿️ Parking Arenal';
+  } else if (direction === 'to_hipercor_geo') {
+    desc = '📍 Tu ubicación → 🏬 Hipercor';
+  } else {
+    desc = '¿Adónde vas?';
+  }
+  document.getElementById('routeDesc').textContent = desc;
+
+  const hero = document.getElementById('statusHero');
+  hero.className = 'status-hero ' + rec.level;
+  document.getElementById('statusDot').className = 'status-dot ' + rec.level;
+  document.getElementById('statusLabel').textContent = rec.label;
+  document.getElementById('statusHeadline').textContent = rec.headline;
+  document.getElementById('statusDetail').textContent = rec.detail;
+
+  const wWrap = document.getElementById('timeWindow');
+  if (rec.window) {
+    wWrap.innerHTML = '<div class="time-window ' + rec.window.type + '">' + rec.window.text + '</div>';
+  } else {
+    wWrap.innerHTML = '';
+  }
+
+  const amSubtext = document.getElementById('appleMapsSubtext');
+  if (rec.level === 'red') {
+    amSubtext.textContent = '⚠️ Ruta alternativa por zona sur';
+  } else if (rec.level === 'amber') {
+    amSubtext.textContent = '🔄 Ruta desviada · Blas Infante + Ronda Sur';
+  } else {
+    amSubtext.textContent = '✅ Ruta recomendada con waypoints';
+  }
+
+  document.getElementById('currentTime').textContent = formatTime(now);
+  document.getElementById('currentDay').textContent = formatDayName(now);
+  const dist = haversine(route.origin.lat, route.origin.lng, route.destination.lat, route.destination.lng);
+  const eta = estimateETA(dist * 1.5, now);
+  document.getElementById('distance').textContent = dist < 1 ? Math.round(dist * 1000) + ' m' : dist.toFixed(1) + ' km';
+  document.getElementById('eta').textContent = eta + ' min';
+
+  const steps = generateRouteSteps(direction, now);
+  const stepsList = document.getElementById('routeSteps');
+  stepsList.innerHTML = '';
+  steps.forEach(step => {
+    const cls = step.type === 'alert' ? 'alert' : step.type === 'warn' ? 'warn' : '';
+    const noteHtml = step.note ? '<span class="note">' + step.note + '</span>' : '';
+    stepsList.innerHTML += '<li class="' + cls + '"><span class="street">' + step.text + '</span>' + noteHtml + '</li>';
+  });
+
+  renderCuts(now);
+}
+
+function renderCuts(now) {
+  const cutsList = document.getElementById('cutsList');
+  if (!cutsList) return;
+  cutsList.innerHTML = '';
+  const relevant = getRelevantCuts(now);
+
+  if (relevant.length === 0) {
+    cutsList.innerHTML = '<li class="inactive"><div class="street-name">✅ No hay cortes relevantes ahora</div><div class="time">Circulación normal</div></li>';
+    return;
+  }
+
+  relevant.forEach(cut => {
+    const status = getCutStatus(cut, now);
+    let cls = '';
+    let badge = '';
+    if (status === 'active') { cls = 'active-now'; badge = '<span class="badge now">ACTIVO</span>'; }
+    else if (status === 'soon') { cls = 'upcoming'; badge = '<span class="badge soon">EN &lt;2H</span>'; }
+    else if (status === 'past') { cls = 'inactive'; badge = '<span class="badge past">PASADO</span>'; }
+    else { cls = 'upcoming'; }
+
+    const sameDay = cut.start.toDateString() === cut.end.toDateString();
+    const dayLabel = sameDay ? formatTime(cut.start) + '–' + formatTime(cut.end) :
+      formatTime(cut.start) + ' a ' + formatTime(cut.end) + ' (+1 día)';
+    const dayName = cut.start.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' });
+
+    cutsList.innerHTML += '<li class="' + cls + '"><div class="street-name">' + cut.name + badge + '</div><div class="time">' + dayName + ' · ' + dayLabel + '</div><div class="time" style="margin-top:4px;font-style:italic">' + cut.detail + '</div></li>';
+  });
+}
+
+function initMap() {
+  if (!direction) return;
+  if (map) { map.remove(); }
+
+  const route = getRouteWaypoints(direction, getNow());
+  const centerLat = (route.origin.lat + route.destination.lat) / 2;
+  const centerLng = (route.origin.lng + route.destination.lng) / 2;
+
+  map = L.map('map', { zoomControl: true, attributionControl: true }).setView([centerLat, centerLng], 14);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap © CARTO',
+    maxZoom: 19
+  }).addTo(map);
+
+  const parkingIcon = L.divIcon({
+    className: '',
+    html: '<div class="parking-marker">P · ARENAL</div>',
+    iconSize: [90, 28],
+    iconAnchor: [45, 14]
+  });
+  L.marker([PARKING.lat, PARKING.lng], { icon: parkingIcon })
+    .addTo(map)
+    .bindPopup('<b>Parking APK2 Arenal</b><br>Plaza del Arenal · 24/7');
+
+  const hipercorIcon = L.divIcon({
+    className: '',
+    html: '<div class="hipercor-marker">HIPERCOR</div>',
+    iconSize: [80, 28],
+    iconAnchor: [40, 14]
+  });
+  L.marker([HIPERCOR.lat, HIPERCOR.lng], { icon: hipercorIcon })
+    .addTo(map)
+    .bindPopup('<b>Hipercor Jerez</b><br>Zona norte');
+
+  // Marker de ubicación del usuario (solo en rutas geoloc)
+  if (userLocation && (direction === 'to_parking_geo' || direction === 'to_hipercor_geo')) {
+    const userIcon = L.divIcon({
+      className: '',
+      html: '<div style="background:#0a84ff; width:18px; height:18px; border-radius:50%; border:3px solid white; box-shadow:0 0 0 4px rgba(10,132,255,0.3);"></div>',
+      iconSize: [24, 24],
+      iconAnchor: [12, 12]
+    });
+    L.marker([userLocation.lat, userLocation.lng], { icon: userIcon })
+      .addTo(map)
+      .bindPopup('<b>📍 Tu ubicación</b><br>' + userLocation.lat.toFixed(4) + ', ' + userLocation.lng.toFixed(4));
+
+    // Círculo de precisión GPS
+    if (userLocation.accuracy) {
+      L.circle([userLocation.lat, userLocation.lng], {
+        color: '#0a84ff',
+        fillColor: '#0a84ff',
+        fillOpacity: 0.1,
+        weight: 1,
+        radius: userLocation.accuracy
+      }).addTo(map);
+    }
+  }
+
+  const routePoints = [route.origin].concat(route.waypoints).concat([route.destination]);
+  const latlngs = routePoints.map(p => [p.lat, p.lng]);
+
+  L.polyline(latlngs, {
+    color: '#0a84ff',
+    weight: 5,
+    opacity: 0.85,
+    lineCap: 'round',
+    lineJoin: 'round'
+  }).addTo(map);
+
+  route.waypoints.forEach((wp, i) => {
+    L.circleMarker([wp.lat, wp.lng], {
+      radius: 5,
+      color: '#0a84ff',
+      fillColor: '#fff',
+      fillOpacity: 1,
+      weight: 2
+    }).addTo(map).bindPopup('<b>' + (i+1) + '. ' + wp.name + '</b>');
+  });
+
+  const bounds = L.latLngBounds(latlngs);
+  map.fitBounds(bounds, { padding: [40, 40] });
+
+  const now = getNow();
+  getActiveCuts(now).forEach(cut => {
+    if (!cut.soft && !cut.alamedavieja && cut.coords.length >= 2) {
+      L.polyline(cut.coords, { color: '#ff453a', weight: 6, opacity: 0.8 })
+        .addTo(map)
+        .bindPopup('<b>🚧 ' + cut.name + '</b><br>' + cut.detail);
+    } else if (cut.soft && cut.coords.length === 1) {
+      L.circle(cut.coords[0], { color: '#ff9f0a', fillColor: '#ff9f0a', fillOpacity: 0.25, radius: 80 })
+        .addTo(map)
+        .bindPopup('<b>⚠️ ' + cut.name + '</b><br>' + cut.detail);
+    } else if (cut.alamedavieja && cut.coords.length === 1) {
+      // Alameda Vieja en rojo más oscuro para destacar como bloqueo de acceso a San Agustín
+      L.circle(cut.coords[0], { color: '#ff453a', fillColor: '#ff453a', fillOpacity: 0.3, radius: 100 })
+        .addTo(map)
+        .bindPopup('<b>🍔 ' + cut.name + '</b><br>' + cut.detail + '<br><b>Bloquea acceso por San Agustín</b>');
+    }
+  });
+}
+
+function refresh() {
+  const btn = document.querySelector('.refresh-btn');
+  btn.classList.add('spinning');
+  setTimeout(() => {
+    if (direction) {
+      render();
+      initMap();
+    } else {
+      renderCuts(getNow());
+    }
+    renderEvents();
+    btn.classList.remove('spinning');
+  }, 600);
+}
+
+let currentEventFilter = 'all';
+
+function getRelevantEvents(now) {
+  return EVENTS.filter(ev => {
+    if (now >= ev.start && now < ev.end) return true;
+    if (ev.start > now && ev.start.toDateString() === now.toDateString()) return true;
+    if (now.getHours() < 6 && ev.end > now && (now - ev.start) < 12 * 3600000) return true;
+    return false;
+  }).sort((a, b) => a.start - b.start);
+}
+
+function getEventStatus(ev, now) {
+  if (now >= ev.start && now < ev.end) return 'live';
+  const diffMin = (ev.start - now) / 60000;
+  if (diffMin > 0 && diffMin < 60) return 'soon';
+  return 'upcoming';
+}
+
+function formatEventTime(ev, now) {
+  const startStr = formatTime(ev.start);
+  const endStr = formatTime(ev.end);
+  const status = getEventStatus(ev, now);
+
+  if (status === 'live') {
+    const minsLeft = Math.round((ev.end - now) / 60000);
+    if (minsLeft < 60) {
+      return { time: startStr + '–' + endStr, countdown: 'acaba en ' + minsLeft + ' min' };
+    }
+    return { time: startStr + '–' + endStr, countdown: 'hasta ' + endStr };
+  }
+
+  if (status === 'soon') {
+    const minsTo = Math.round((ev.start - now) / 60000);
+    return { time: startStr, countdown: 'en ' + minsTo + ' min' };
+  }
+
+  const minsTo = Math.round((ev.start - now) / 60000);
+  if (minsTo < 180) {
+    return { time: startStr, countdown: 'en ' + Math.round(minsTo/60 * 10)/10 + ' h' };
+  }
+  return { time: startStr, countdown: null };
+}
+
+function getRecommendationChip(ev) {
+  if (ev.tags.includes('evento cumbre')) return '⭐ NO TE LO PIERDAS';
+  if (ev.tags.includes('concierto top')) return '🔥 Muy recomendable';
+  if (ev.tags.includes('espectáculo top')) return '🔥 Muy recomendable';
+  if (ev.tags.includes('recomendado')) return '👍 Recomendado';
+  if (ev.tags.includes('tu plaza')) return '🏠 A 50m de tu casa';
+  if (ev.tags.includes('tributo') && ev.tags.includes('popular')) return '🎸 Buen ambiente';
+  if (ev.tags.includes('gratuito') && ev.type === 'music') return '🎟️ Entrada libre';
+  return null;
+}
+
+function renderEvents() {
+  const now = getNow();
+  const eventsList = document.getElementById('eventsList');
+  if (!eventsList) return;
+  const events = getRelevantEvents(now);
+
+  const filtered = currentEventFilter === 'all'
+    ? events
+    : events.filter(ev => ev.type === currentEventFilter);
+
+  if (filtered.length === 0) {
+    if (now > EVENT_END) {
+      eventsList.innerHTML = '<li class="no-events">El MotoGP ha terminado. ¡Hasta el año que viene! 🏁</li>';
+    } else if (now < EVENT_START) {
+      eventsList.innerHTML = '<li class="no-events">Los eventos del MotoGP empiezan el jueves 23 de abril a las 18:30.</li>';
+    } else {
+      eventsList.innerHTML = '<li class="no-events">No hay más eventos programados hoy en esta categoría.</li>';
+    }
+    return;
+  }
+
+  eventsList.innerHTML = '';
+  filtered.forEach(ev => {
+    const status = getEventStatus(ev, now);
+    const timeInfo = formatEventTime(ev, now);
+    const chip = getRecommendationChip(ev);
+
+    let timeLabel = timeInfo.time;
+    if (status === 'live') {
+      timeLabel = '<span class="event-badge-live">EN DIRECTO</span>';
+    }
+    const countdownLabel = timeInfo.countdown
+      ? '<span class="event-countdown">' + timeInfo.countdown + '</span>'
+      : '';
+
+    eventsList.innerHTML +=
+      '<li class="event-item ' + status + '">' +
+        '<div class="event-icon">' + ev.icon + '</div>' +
+        '<div class="event-content">' +
+          '<div class="event-time">' + timeLabel + countdownLabel + '</div>' +
+          '<div class="event-title">' + ev.title + '</div>' +
+          '<div class="event-place">📍 ' + ev.place + '</div>' +
+          (chip ? '<div class="recommendation-chip">' + chip + '</div>' : '') +
+        '</div>' +
+      '</li>';
+  });
+}
+
+function filterEvents(type) {
+  currentEventFilter = type;
+  document.querySelectorAll('.filter-chip').forEach(chip => {
+    chip.classList.toggle('active', chip.dataset.filter === type);
+  });
+  renderEvents();
+}
+
+renderCuts(getNow());
+renderEvents();
+</script>
+</body>
+</html>
